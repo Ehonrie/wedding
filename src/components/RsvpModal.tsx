@@ -4,7 +4,7 @@ import { ApiError, lookupTicket, submitRsvp, type GuestRecord } from '../lib/api
 import { saveMyRsvp } from '../lib/storage'
 import { wedding } from '../config'
 
-type View = 'form' | 'retrieve' | 'ticket' | 'declined'
+type View = 'form' | 'retrieve' | 'ticket' | 'declined' | 'closed'
 
 interface Props {
   existing: GuestRecord | null
@@ -50,7 +50,13 @@ export default function RsvpModal({ existing, onClose, onSaved }: Props) {
     try {
       finish(await submitRsvp({ name: name.trim(), phone, attending, guests: attending ? guests : 1 }))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please check your connection and try again.')
+      if (err instanceof ApiError && err.code === 'closed') {
+        setView('closed')
+      } else {
+        setError(
+          err instanceof ApiError ? err.message : 'Something went wrong. Please check your connection and try again.',
+        )
+      }
     } finally {
       setBusy(false)
     }
@@ -196,6 +202,29 @@ export default function RsvpModal({ existing, onClose, onSaved }: Props) {
               Not you? RSVP for someone else
             </button>
           </>
+        )}
+
+        {view === 'closed' && (
+          <div className="declined">
+            <h2 className="modal-title">With Heartfelt Thanks</h2>
+            <p className="modal-note">
+              Thank you so much for wanting to celebrate with us. Our guest list is now complete, and we are no longer
+              able to receive new confirmations. Please know that your love and prayers mean the world to us.
+            </p>
+            <button className="btn solid wide" onClick={onClose}>
+              Close
+            </button>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setError('')
+                setView('retrieve')
+              }}
+            >
+              Already confirmed? Retrieve my ticket
+            </button>
+          </div>
         )}
 
         {view === 'declined' && (

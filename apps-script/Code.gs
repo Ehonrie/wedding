@@ -6,6 +6,11 @@
  *
  * Setup steps are in README.md. The scanner PIN lives in Script Properties
  * (key: SCANNER_PIN), never in the website code.
+ *
+ * Closing RSVPs: add a Script Property RSVP_CLOSED = true. From then on nobody
+ * can newly accept. Guests who already accepted are untouched: they can still
+ * retrieve their ticket and update their own RSVP. Set it to anything else (or
+ * delete it) to reopen. No redeploy is needed to flip it.
  */
 
 var SHEET_NAME = 'RSVPs';
@@ -35,7 +40,7 @@ function doPost(e) {
         return json_({ ok: false, error: 'Unknown action' });
     }
   } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
+    return json_({ ok: false, error: String(err.message || err), code: err.code });
   } finally {
     lock.releaseLock();
   }
@@ -59,12 +64,17 @@ function rsvp_(req) {
       if (!sameName_(rows[i][2], name)) {
         throw new Error('This number has already RSVP\'d under a different name. Use "Retrieve my ticket" or a different number.');
       }
+      // Closed: someone who has not accepted before cannot start accepting now.
+      if (isClosed_() && req.attending && rows[i][4] !== 'Yes') throw closedError_();
       var ticketId = rows[i][1];
       if (req.attending && !ticketId) ticketId = newTicketId_();
       sheet.getRange(i + 1, 2, 1, 5).setValues([[ticketId, name, phone, req.attending ? 'Yes' : 'No', guests]]);
       return toRecord_(sheet.getRange(i + 1, 1, 1, 7).getValues()[0]);
     }
   }
+
+  // Closed: a brand-new guest cannot accept. (Politely declining is still recorded.)
+  if (isClosed_() && req.attending) throw closedError_();
 
   var row = [new Date(), req.attending ? newTicketId_() : '', name, phone, req.attending ? 'Yes' : 'No', guests, ''];
   sheet.appendRow(row);
@@ -148,6 +158,16 @@ function newTicketId_() {
   var id = '';
   for (var i = 0; i < 10; i++) id += alphabet.charAt(parseInt(uuid.substr(i * 2, 2), 16) % alphabet.length);
   return 'AP-' + id;
+}
+
+function isClosed_() {
+  return String(PropertiesService.getScriptProperties().getProperty('RSVP_CLOSED')).toLowerCase() === 'true';
+}
+
+function closedError_() {
+  var e = new Error('Our guest list is now full, so we are unable to take new confirmations.');
+  e.code = 'closed'; // the website shows a gentle message for this code
+  return e;
 }
 
 function requirePin_(pin) {

@@ -45,6 +45,23 @@ Placeholders to replace before launch:
 
 If you change `Code.gs` later, use **Deploy → Manage deployments → Edit → New version** so the same URL updates.
 
+## Closing RSVPs
+
+When the guest list is full, stop taking new acceptances without touching anyone who already accepted:
+
+1. In the Apps Script project, **Project Settings → Script Properties → Add property:** `RSVP_CLOSED` = `true`.
+   It takes effect immediately; no redeploy. Delete it or set it to anything else to reopen.
+2. Make sure the deployed script has the current `Code.gs` (**Deploy → Manage deployments → Edit → New version**).
+
+While closed:
+
+- Someone who has not accepted before sees a gentle "our guest list is complete" message instead of a ticket.
+- Guests who already accepted are unaffected: they can still retrieve their ticket and update their own RSVP.
+- A new guest can still politely decline, so you keep a record of it.
+- Someone who earlier declined cannot switch to accepting.
+
+In demo mode (no backend) the same behaviour is controlled by `rsvp.closed` in [src/config.ts](src/config.ts).
+
 ## Door check-in
 
 Open `https://your-site/#/scan` on the phone at the entrance and enter the PIN.

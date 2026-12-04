@@ -1,4 +1,4 @@
-import { API_URL } from '../config'
+import { API_URL, wedding } from '../config'
 
 export interface RsvpInput {
   name: string
@@ -23,7 +23,7 @@ export type CheckinResult =
   | { status: 'invalid' }
   | { status: 'offline'; guest: GuestRecord }
 
-type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
+type Reply<T> = { ok: true; data: T } | { ok: false; error: string; code?: string }
 
 export const isDemoMode = API_URL === ''
 export const DEMO_PIN = '1234'
@@ -73,7 +73,7 @@ function newTicketId(): string {
 async function demo<T>(action: string, payload: Record<string, unknown>): Promise<Reply<T>> {
   await new Promise((r) => setTimeout(r, 700))
   const rows = readDemo()
-  const fail = (error: string) => ({ ok: false as const, error })
+  const fail = (error: string, code?: string) => ({ ok: false as const, error, code })
   const pinOk = payload.pin === DEMO_PIN
 
   switch (action) {
@@ -87,11 +87,14 @@ async function demo<T>(action: string, payload: Record<string, unknown>): Promis
             'This number has already RSVP’d under a different name. Use “Retrieve my ticket” or a different number.',
           )
         }
+        // closed: someone who has not accepted before cannot start accepting now
+        if (wedding.rsvp.closed && input.attending && !row.attending) return fail('closed', 'closed')
         row.name = input.name
         row.attending = input.attending
         row.guests = input.guests
         if (input.attending && !row.ticketId) row.ticketId = newTicketId()
       } else {
+        if (wedding.rsvp.closed && input.attending) return fail('closed', 'closed')
         row = {
           ticketId: input.attending ? newTicketId() : '',
           name: input.name,
@@ -130,11 +133,18 @@ async function demo<T>(action: string, payload: Record<string, unknown>): Promis
 
 async function call<T>(action: string, payload: Record<string, unknown>): Promise<T> {
   const reply = isDemoMode ? await demo<T>(action, payload) : await remote<T>(action, payload)
-  if (!reply.ok) throw new ApiError(reply.error)
+  if (!reply.ok) throw new ApiError(reply.error, reply.code)
   return reply.data
 }
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** 'closed' when the guest list is full and new acceptances are no longer taken. */
+  code?: string
+  constructor(message: string, code?: string) {
+    super(message)
+    this.code = code
+  }
+}
 
 /* ---------- public API ---------- */
 

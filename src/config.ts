@@ -59,6 +59,10 @@ export const wedding = {
   ],
 
   rsvp: {
+    // Guest list full: new acceptances get a polite "we're full" message. Guests who already
+    // accepted are unaffected. This switch only applies in demo mode; with the real backend the
+    // lock is the RSVP_CLOSED script property (see README.md, "Closing RSVPs").
+    closed: true,
     maxGuests: 5,
     phones: ['08037040833', '07066605294', '07032313798', '08027887113'],
   },
